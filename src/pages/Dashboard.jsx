@@ -83,7 +83,7 @@ const [messages, setMessages] = useState([]);
     }
   };
 
-  const handleVerifyProvider = async (providerId, status) => {
+  const handleVerifyProvider = async (providerId, statous) => {
     try {
       await api.patch(`/providers/${providerId}/verify`, { status });
       loadData();

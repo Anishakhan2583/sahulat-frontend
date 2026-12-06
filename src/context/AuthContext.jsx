@@ -44,9 +44,10 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     if (!token || !user) return;
 
-    const newSocket = io('http://localhost:5000', {
-      auth: { token },
-    });
+    const newSocket = io('https://sahulat-platform-rosy.vercel.app', {
+  auth: { token },
+});
+
 
     newSocket.on('new_booking_alert', ({ notification }) => {
       setNotifications((prev) => [notification, ...prev]);
