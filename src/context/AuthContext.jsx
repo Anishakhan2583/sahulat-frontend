@@ -7,23 +7,21 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('sahulat_token') || '');
+  const [loading, setLoading] = useState(true);
   const [socket, setSocket] = useState(null);
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(true);
 
   const fetchNotifications = async () => {
     try {
       const { data } = await api.get('/notifications');
-      setNotifications(data.notifications);
-      setUnreadCount(data.unreadCount);
+      setNotifications(data);
     } catch (err) {
-      console.error('Error loading notifications', err);
+      // Ignore silent polling errors
     }
   };
 
   useEffect(() => {
-    const initAuth = async () => {
+    const loadUser = async () => {
       if (!token) {
         setLoading(false);
         return;
@@ -32,40 +30,40 @@ export const AuthProvider = ({ children }) => {
         const { data } = await api.get('/auth/me');
         setUser(data);
         await fetchNotifications();
-      } catch {
+      } catch (err) {
         logout();
       } finally {
         setLoading(false);
       }
     };
-    initAuth();
+    loadUser();
   }, [token]);
 
+  // Socket.IO + 10s Polling fallback for Vercel serverless deployments
   useEffect(() => {
     if (!token || !user) return;
 
-    const newSocket = io('https://sahulat-platform-rosy.vercel.app', {
-  auth: { token },
-});
-
-
-    newSocket.on('new_booking_alert', ({ notification }) => {
-      setNotifications((prev) => [notification, ...prev]);
-      setUnreadCount((prev) => prev + 1);
+    const newSocket = io('  https://sahulat-platform-rosy.vercel.app', {
+      auth: { token },
     });
 
-    newSocket.on('booking_status_updated', ({ notification }) => {
-      setNotifications((prev) => [notification, ...prev]);
-      setUnreadCount((prev) => prev + 1);
+    newSocket.on('notification', (notif) => {
+      setNotifications((prev) => [notif, ...prev]);
     });
 
     setSocket(newSocket);
-    return () => newSocket.disconnect();
+
+    const interval = setInterval(fetchNotifications, 10000);
+
+    return () => {
+      newSocket.disconnect();
+      clearInterval(interval);
+    };
   }, [token, user]);
 
-  const login = (userData) => {
-    localStorage.setItem('sahulat_token', userData.token);
-    setToken(userData.token);
+  const login = (userData, jwtToken) => {
+    localStorage.setItem('sahulat_token', jwtToken);
+    setToken(jwtToken);
     setUser(userData);
   };
 
@@ -73,14 +71,16 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('sahulat_token');
     setToken('');
     setUser(null);
+    setNotifications([]);
     if (socket) socket.disconnect();
   };
 
   const markAllRead = async () => {
-    await api.patch('/notifications/mark-read', {});
-    setUnreadCount(0);
+    await api.patch('/notifications/mark-read');
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
     <AuthContext.Provider
@@ -88,13 +88,14 @@ export const AuthProvider = ({ children }) => {
         user,
         setUser,
         token,
+        loading,
         socket,
         login,
         logout,
         notifications,
         unreadCount,
         markAllRead,
-        loading,
+        fetchNotifications,
       }}
     >
       {children}
