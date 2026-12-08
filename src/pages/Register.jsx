@@ -21,7 +21,7 @@ export default function Register() {
     setError('');
     try {
       const { data } = await api.post('/auth/register', form);
-      login(data);
+login(data, data.token);
       navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed');

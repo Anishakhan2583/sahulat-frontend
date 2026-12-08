@@ -43,7 +43,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     if (!token || !user) return;
 
-    const newSocket = io('  https://sahulat-platform-rosy.vercel.app', {
+    const newSocket = io('https://sahulat-platform-rosy.vercel.app', {
       auth: { token },
     });
 
@@ -61,11 +61,13 @@ export const AuthProvider = ({ children }) => {
     };
   }, [token, user]);
 
-  const login = (userData, jwtToken) => {
+   const login = (userData, jwtToken) => {
     localStorage.setItem('sahulat_token', jwtToken);
+    api.defaults.headers.common['Authorization'] = `Bearer ${jwtToken}`;
     setToken(jwtToken);
     setUser(userData);
   };
+
 
   const logout = () => {
     localStorage.removeItem('sahulat_token');

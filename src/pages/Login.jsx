@@ -15,7 +15,7 @@ export default function Login() {
     setError('');
     try {
       const { data } = await api.post('/auth/login', { email, password });
-      login(data);
+login(data, data.token);
       navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid credentials');
